@@ -24,6 +24,15 @@ export interface CharacterBuildPreset {
   allocations: PerkAllocations;
 }
 
+export interface CloudStatePayload {
+  completedChallengeIds?: string[];
+  targetPoints?: number;
+  allowAlts?: boolean;
+  allowedCategories?: ChallengeCategory[];
+  routeStrategy?: RouteStrategy;
+  builds?: CharacterBuildPreset[];
+}
+
 interface LegacyStoreState {
   completedChallengeIds: string[];
   selectedCategory: ChallengeCategory | 'All';
@@ -49,6 +58,7 @@ interface LegacyStoreState {
   setActiveBuildId: (buildId: string) => void;
   adjustPerkRank: (tree: PerkTreeId, delta: 1 | -1) => void;
   resetActiveBuild: () => void;
+  applyCloudState: (payload: CloudStatePayload) => void;
 }
 
 const DEFAULT_BUILDS: CharacterBuildPreset[] = [
@@ -78,6 +88,28 @@ export const useLegacyStore = create<LegacyStoreState>()(
 
       activeBuildId: DEFAULT_BUILDS[0].id,
       builds: DEFAULT_BUILDS,
+
+      applyCloudState: (payload) =>
+        set((state) => {
+          const nextBuilds =
+            payload.builds && payload.builds.length > 0
+              ? payload.builds
+              : state.builds;
+
+          return {
+            completedChallengeIds:
+              payload.completedChallengeIds ?? state.completedChallengeIds,
+            targetPoints: payload.targetPoints ?? state.targetPoints,
+            allowAlts: payload.allowAlts ?? state.allowAlts,
+            allowedCategories:
+              payload.allowedCategories && payload.allowedCategories.length > 0
+                ? payload.allowedCategories
+                : state.allowedCategories,
+            routeStrategy: payload.routeStrategy ?? state.routeStrategy,
+            builds: nextBuilds,
+            activeBuildId: nextBuilds[0]?.id ?? state.activeBuildId,
+          };
+        }),
 
       toggleChallenge: (challengeId) =>
         set((state) => {

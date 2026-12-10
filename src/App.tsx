@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { summarizeLegacyPoints } from "./domain/calcPoints";
 import { calculateRoutePlan } from "./domain/calcRoute";
 import { LEGACY_CHALLENGES } from "./domain/challenges.data";
@@ -7,6 +7,14 @@ import {
   SINGLE_CHARACTER_MAX_POINTS,
 } from "./domain/rewards.data";
 import type { PerkTreeId, RouteStrategy } from "./domain/types";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import {
+  getCurrentUserEmail,
+  loadCloudState,
+  saveCloudState,
+  signInWithEmail,
+  signOutUser,
+} from "./store/syncSupabase";
 import { ALL_CATEGORIES, useLegacyStore } from "./store/useLegacyStore";
 import "./App.css";
 
@@ -39,7 +47,31 @@ export function App() {
     setActiveBuildId,
     adjustPerkRank,
     resetActiveBuild,
+    applyCloudState,
   } = useLegacyStore();
+
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [authEmailInput, setAuthEmailInput] = useState("");
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) {
+      return;
+    }
+
+    getCurrentUserEmail().then((email) => setUserEmail(email));
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserEmail(session?.user?.email ?? null);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const activeBuild = builds.find((b) => b.id === activeBuildId) ?? builds[0];
 
@@ -80,6 +112,83 @@ export function App() {
       return matchesCategory && matchesQuery;
     });
   }, [selectedCategory, searchQuery]);
+
+  const handleSignIn = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!authEmailInput.trim()) {
+      return;
+    }
+    setIsSyncing(true);
+    setSyncMessage(null);
+
+    const { error } = await signInWithEmail(authEmailInput);
+    setIsSyncing(false);
+
+    if (error) {
+      setSyncMessage(`Помилка входу: ${error}`);
+    } else {
+      setSyncMessage("Перевір пошту — надіслано посилання для входу.");
+      setAuthEmailInput("");
+    }
+  };
+
+  const handleLoadFromCloud = async () => {
+    setIsSyncing(true);
+    setSyncMessage(null);
+
+    const { data, error } = await loadCloudState();
+    setIsSyncing(false);
+
+    if (error) {
+      setSyncMessage(`Помилка завантаження: ${error}`);
+      return;
+    }
+
+    if (!data?.progress && (!data?.builds || data.builds.length === 0)) {
+      setSyncMessage("У хмарі поки немає збережених даних для цього акаунту.");
+      return;
+    }
+
+    applyCloudState({
+      completedChallengeIds: data.progress?.completedChallengeIds,
+      targetPoints: data.progress?.targetPoints,
+      allowAlts: data.progress?.allowAlts,
+      allowedCategories: data.progress?.allowedCategories,
+      routeStrategy: data.progress?.routeStrategy,
+      builds: data.builds,
+    });
+    setSyncMessage("Дані успішно завантажено із Supabase.");
+  };
+
+  const handleSaveToCloud = async () => {
+    setIsSyncing(true);
+    setSyncMessage(null);
+
+    const { error } = await saveCloudState(
+      {
+        completedChallengeIds,
+        targetPoints,
+        allowAlts,
+        allowedCategories,
+        routeStrategy,
+      },
+      builds,
+    );
+    setIsSyncing(false);
+
+    if (error) {
+      setSyncMessage(`Помилка збереження: ${error}`);
+    } else {
+      setSyncMessage("Прогрес і білди перків збережено в Supabase.");
+    }
+  };
+
+  const handleSignOut = async () => {
+    setIsSyncing(true);
+    await signOutUser();
+    setIsSyncing(false);
+    setSyncMessage("Ви вийшли з акаунту (локальні дані збережено).");
+  };
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: "1.5rem" }}>
@@ -141,6 +250,85 @@ export function App() {
               <small>Залишилось: {summary.pointsToNextMilestone} б.</small>
             )}
           </div>
+        </div>
+
+        <div
+          style={{
+            marginTop: "1rem",
+            padding: "0.85rem 1rem",
+            border: "1px solid #444",
+            borderRadius: 8,
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "0.75rem",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          {!isSupabaseConfigured ? (
+            <span>
+              Хмарна синхронізація вимкнена: заповни{" "}
+              <code>VITE_SUPABASE_URL</code> та{" "}
+              <code>VITE_SUPABASE_ANON_KEY</code> у <code>.env.local</code>.
+            </span>
+          ) : userEmail ? (
+            <>
+              <span>
+                Акаунт: <strong>{userEmail}</strong>
+              </span>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  disabled={isSyncing}
+                  onClick={handleSaveToCloud}
+                >
+                  Зберегти в хмару
+                </button>
+                <button
+                  type="button"
+                  disabled={isSyncing}
+                  onClick={handleLoadFromCloud}
+                >
+                  Завантажити з хмари
+                </button>
+                <button
+                  type="button"
+                  disabled={isSyncing}
+                  onClick={handleSignOut}
+                >
+                  Вийти
+                </button>
+              </div>
+            </>
+          ) : (
+            <form
+              onSubmit={handleSignIn}
+              style={{
+                display: "flex",
+                gap: "0.5rem",
+                flexWrap: "wrap",
+                alignItems: "center",
+              }}
+            >
+              <span>Хмарна синхронізація (опціонально):</span>
+              <input
+                type="email"
+                required
+                placeholder="your@email.com"
+                value={authEmailInput}
+                onChange={(e) => setAuthEmailInput(e.target.value)}
+                style={{ padding: "0.35rem 0.6rem" }}
+              />
+              <button type="submit" disabled={isSyncing}>
+                Надіслати magic link
+              </button>
+            </form>
+          )}
+          {syncMessage && (
+            <div style={{ width: "100%", fontSize: "0.9rem", color: "#94d2bd" }}>
+              {syncMessage}
+            </div>
+          )}
         </div>
       </header>
 
