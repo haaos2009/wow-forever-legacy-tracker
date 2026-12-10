@@ -1,75 +1,47 @@
-# React + TypeScript + Vite
+# WoW Forever — Legacy Points Tracker & Calculator
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Вебзастосунок для відстеження прогресу **Legacy Points** у *WoW Forever*, планування маршруту до цільових порогів нагород та симуляції розподілу перків між персонажами з офлайн-режимом (`localStorage`) і хмарною синхронізацією на **Supabase**.
 
-Currently, two official plugins are available:
+## Правила системи Legacy Points (базова модель)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **65 випробувань** по **1 балу** кожне (65 балів максимум на акаунт).
+- **Ліміт витрат перків на одного персонажа:** до **16 балів** у білді (`Professions`, `Adventure`, `Resourcefulness`).
+- **Максимум з одного персонажа:** до **29 балів** (решта вимагає альтів/додаткових активностей).
+- **Ключові пороги нагород:** **15**, **25**, **40** та **55** балів.
 
-## React Compiler
+## Стек та архітектура
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Frontend:** React, TypeScript, Vite
+- **Стан та персистентність:** Zustand (`persist` у `localStorage`) + хмарна синхронізація (`src/store/syncSupabase.ts`)
+- **База даних та авторизація:** Supabase PostgreSQL + Row Level Security (`user_progress`, `character_builds`)
+- **Доменна логіка (`src/domain/`):**
+  - `calcPoints.ts` — підрахунок балів, ліміту витрат на персонажа та наступної нагороди
+  - `calcRoute.ts` — побудова рекомендованого списку випробувань під обрану ціль, стратегію (`fastest`, `solo-friendly`, `leveling-first`) та фільтри
 
-## Expanding the ESLint configuration
+## Локальний запуск
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+1. Встановити залежності:
+   ```bash
+   npm install
+  
+2. Створити файл .env.local (опціонально для хмарної синхронізації):
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+VITE_SUPABASE_URL=[https://your-project.supabase.co](https://your-project.supabase.co)
+VITE_SUPABASE_ANON_KEY=your-anon-or-publishable-key
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+3. Запустити сервер розробки:
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Bash
+npm run dev
+Перевірити продакшн-збірку:
 
-```
+Bash
+npm run build
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+###  Перевірка збірки, коміт та деплой на Vercel
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+1. У терміналі VS Code перевір збірку:
+   ```bash
+   npm run build

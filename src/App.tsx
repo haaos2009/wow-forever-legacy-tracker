@@ -113,6 +113,29 @@ export function App() {
     });
   }, [selectedCategory, searchQuery]);
 
+  const totalProgressPercent = Math.min(
+    100,
+    Math.round((summary.totalEarnedPoints / LEGACY_CHALLENGES.length) * 100),
+  );
+
+  const perkSpendPercent = Math.min(
+    100,
+    Math.round(
+      (summary.spentInBuild / Math.max(1, CHARACTER_PERK_SPEND_CAP)) * 100,
+    ),
+  );
+
+  const milestoneProgressPercent = useMemo(() => {
+    if (!summary.nextMilestone) {
+      return 100;
+    }
+    const target = summary.nextMilestone.pointsRequired;
+    return Math.min(
+      100,
+      Math.max(0, Math.round((summary.totalEarnedPoints / target) * 100)),
+    );
+  }, [summary]);
+
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
     if (!authEmailInput.trim()) {
@@ -191,41 +214,38 @@ export function App() {
   };
 
   return (
-    <div style={{ maxWidth: 1100, margin: "0 auto", padding: "1.5rem" }}>
+    <div className="app-container">
       <header style={{ marginBottom: "1.5rem" }}>
         <h1>WoW Forever — Legacy Points Tracker & Calculator</h1>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "1rem",
-            marginTop: "1rem",
-          }}
-        >
-          <div
-            style={{
-              padding: "1rem",
-              border: "1px solid #444",
-              borderRadius: 8,
-            }}
-          >
+
+        <div className="kpi-grid">
+          <div className="panel">
             <strong>Зароблено на акаунт</strong>
             <div style={{ fontSize: "1.5rem", marginTop: 4 }}>
-              {summary.totalEarnedPoints} / 65
+              {summary.totalEarnedPoints} / {LEGACY_CHALLENGES.length}
             </div>
-            <small>Макс. на 1 персонажа: {SINGLE_CHARACTER_MAX_POINTS}</small>
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{ width: `${totalProgressPercent}%` }}
+              />
+            </div>
+            <small>
+              Макс. на 1 персонажа: {SINGLE_CHARACTER_MAX_POINTS} (
+              {totalProgressPercent}%)
+            </small>
           </div>
 
-          <div
-            style={{
-              padding: "1rem",
-              border: "1px solid #444",
-              borderRadius: 8,
-            }}
-          >
+          <div className="panel">
             <strong>Доступно на персонажа</strong>
             <div style={{ fontSize: "1.5rem", marginTop: 4 }}>
               {summary.spendableCapPerCharacter} / {CHARACTER_PERK_SPEND_CAP}
+            </div>
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{ width: `${perkSpendPercent}%` }}
+              />
             </div>
             <small>
               Витрачено в білді: {summary.spentInBuild} (залишок:{" "}
@@ -233,31 +253,31 @@ export function App() {
             </small>
           </div>
 
-          <div
-            style={{
-              padding: "1rem",
-              border: "1px solid #444",
-              borderRadius: 8,
-            }}
-          >
+          <div className="panel">
             <strong>Наступна нагорода</strong>
             <div style={{ fontSize: "1.1rem", marginTop: 4 }}>
               {summary.nextMilestone
                 ? `${summary.nextMilestone.title} (${summary.nextMilestone.pointsRequired} б.)`
                 : "Усі пороги відкрито!"}
             </div>
-            {summary.nextMilestone && (
-              <small>Залишилось: {summary.pointsToNextMilestone} б.</small>
-            )}
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{ width: `${milestoneProgressPercent}%` }}
+              />
+            </div>
+            <small>
+              {summary.nextMilestone
+                ? `Залишилось: ${summary.pointsToNextMilestone} б.`
+                : "Досягнуто максимум нагород"}
+            </small>
           </div>
         </div>
 
         <div
+          className="panel"
           style={{
             marginTop: "1rem",
-            padding: "0.85rem 1rem",
-            border: "1px solid #444",
-            borderRadius: 8,
             display: "flex",
             flexWrap: "wrap",
             gap: "0.75rem",
@@ -317,7 +337,6 @@ export function App() {
                 placeholder="your@email.com"
                 value={authEmailInput}
                 onChange={(e) => setAuthEmailInput(e.target.value)}
-                style={{ padding: "0.35rem 0.6rem" }}
               />
               <button type="submit" disabled={isSyncing}>
                 Надіслати magic link
@@ -332,18 +351,11 @@ export function App() {
         </div>
       </header>
 
-      <main
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1.2fr 1fr",
-          gap: "1.5rem",
-          alignItems: "start",
-        }}
-      >
-        <section
-          style={{ padding: "1rem", border: "1px solid #444", borderRadius: 8 }}
-        >
-          <h2>1. Чеклист Legacy Challenges</h2>
+      <main className="main-grid">
+        <section className="panel">
+          <h2>
+            1. Чеклист Legacy Challenges ({filteredChallenges.length})
+          </h2>
 
           <div
             style={{
@@ -381,67 +393,62 @@ export function App() {
             placeholder="Пошук челенджу..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: "100%",
-              padding: "0.5rem",
-              marginBottom: "0.75rem",
-            }}
+            style={{ width: "100%", marginBottom: "0.75rem" }}
           />
 
-          <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {filteredChallenges.map((challenge) => {
-              const checked = completedChallengeIds.includes(challenge.id);
-              return (
-                <li
-                  key={challenge.id}
-                  style={{
-                    padding: "0.5rem 0",
-                    borderBottom: "1px solid #333",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    gap: "0.5rem",
-                  }}
-                >
-                  <label
+          {filteredChallenges.length === 0 ? (
+            <p style={{ color: "#adb5bd", margin: "0.5rem 0" }}>
+              Нічого не знайдено за вибраними фільтрами.
+            </p>
+          ) : (
+            <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+              {filteredChallenges.map((challenge) => {
+                const checked = completedChallengeIds.includes(challenge.id);
+                return (
+                  <li
+                    key={challenge.id}
                     style={{
+                      padding: "0.5rem 0",
+                      borderBottom: "1px solid #2b313d",
                       display: "flex",
+                      justifyContent: "space-between",
                       gap: "0.5rem",
-                      cursor: "pointer",
                     }}
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleChallenge(challenge.id)}
-                    />
-                    <span>
-                      [{challenge.category}] {challenge.title}
-                      {challenge.requiresAlt ? " (Alt)" : ""}
-                    </span>
-                  </label>
-                  <span>+{challenge.points}</span>
-                </li>
-              );
-            })}
-          </ul>
+                    <label
+                      style={{
+                        display: "flex",
+                        gap: "0.5rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleChallenge(challenge.id)}
+                      />
+                      <span>
+                        [{challenge.category}] {challenge.title}
+                        {challenge.requiresAlt ? " (Alt)" : ""}
+                      </span>
+                    </label>
+                    <span>+{challenge.points}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
-        <div
-          style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}
-        >
-          <section
-            style={{
-              padding: "1rem",
-              border: "1px solid #444",
-              borderRadius: 8,
-            }}
-          >
+        <div className="side-stack">
+          <section className="panel">
             <h2>2. Симулятор перків (ліміт {CHARACTER_PERK_SPEND_CAP})</h2>
 
             <div
               style={{
                 display: "flex",
                 gap: "0.5rem",
+                flexWrap: "wrap",
                 marginBottom: "0.75rem",
               }}
             >
@@ -515,13 +522,7 @@ export function App() {
             )}
           </section>
 
-          <section
-            style={{
-              padding: "1rem",
-              border: "1px solid #444",
-              borderRadius: 8,
-            }}
-          >
+          <section className="panel">
             <h2>3. Калькулятор маршруту до мети</h2>
 
             <div
@@ -578,7 +579,7 @@ export function App() {
             <div
               style={{
                 display: "flex",
-                gap: "0.4rem",
+                gap: "0.5rem",
                 flexWrap: "wrap",
                 marginBottom: "0.75rem",
               }}
@@ -610,7 +611,7 @@ export function App() {
                     додаткові категорії.
                   </p>
                 )}
-                <ul>
+                <ul style={{ paddingLeft: "1.2rem", margin: 0 }}>
                   {routePlan.recommendedChallenges.map((item) => (
                     <li key={item.id}>
                       [{item.category}] {item.title} (+{item.points})
